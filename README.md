@@ -1,242 +1,189 @@
 <div align="center">
+  <img src="assets/banner.svg" alt="Neuro-Screen banner" width="100%">
 
-# 🧠 Neuro-Screen
+  <p><code>Four-model stack of CatBoost, XGBoost, LightGBM and an ANN that screens sleep risk and cognitive-symptom risk in university students from 12 self-reported answers.</code></p>
 
-**A Hybrid Ensemble Framework for Early Detection of Cognitive Impairment in Insomniac University Students**
+  <a href="https://neuro-screen.streamlit.app/"><img src="https://img.shields.io/badge/LIVE%20DEMO-neuro--screen.streamlit.app-0B0E1A?style=for-the-badge&logo=streamlit&logoColor=8B7CF6" alt="Live demo"></a>
+  <a href="https://github.com/Saji-d/neuro-screen"><img src="https://img.shields.io/badge/SOURCE-Saji--d-0B0E1A?style=for-the-badge&logo=github&logoColor=8B7CF6" alt="Source"></a>
+  <img src="https://img.shields.io/badge/STATUS-RESEARCH-0B0E1A?style=for-the-badge&labelColor=0B0E1A&color=6366F1" alt="Status research">
+  <br>
+  <img src="https://img.shields.io/badge/Python-0B0E1A?style=flat-square&logo=python&logoColor=8B7CF6" alt="Python">
+  <img src="https://img.shields.io/badge/Streamlit-0B0E1A?style=flat-square&logo=streamlit&logoColor=8B7CF6" alt="Streamlit">
+  <img src="https://img.shields.io/badge/PyTorch-0B0E1A?style=flat-square&logo=pytorch&logoColor=8B7CF6" alt="PyTorch">
+  <img src="https://img.shields.io/badge/scikit--learn-0B0E1A?style=flat-square&logo=scikitlearn&logoColor=8B7CF6" alt="scikit-learn">
+  <img src="https://img.shields.io/badge/CatBoost-0B0E1A?style=flat-square&logoColor=8B7CF6" alt="CatBoost">
+  <img src="https://img.shields.io/badge/XGBoost-0B0E1A?style=flat-square&logoColor=8B7CF6" alt="XGBoost">
+  <img src="https://img.shields.io/badge/LightGBM-0B0E1A?style=flat-square&logoColor=8B7CF6" alt="LightGBM">
+  <img src="https://img.shields.io/badge/Plotly-0B0E1A?style=flat-square&logo=plotly&logoColor=8B7CF6" alt="Plotly">
+  <img src="https://img.shields.io/badge/pandas-0B0E1A?style=flat-square&logo=pandas&logoColor=8B7CF6" alt="pandas">
+  <img src="https://img.shields.io/badge/NumPy-0B0E1A?style=flat-square&logo=numpy&logoColor=8B7CF6" alt="NumPy">
 
-Neuro-Screen turns a short, self-reported sleep and lifestyle questionnaire into a cognitive-impairment **risk screening** result. A trained CatBoost + ANN hybrid model scores the answers, then explains *why* — surfacing the contributing factors instead of just a number. It is a research prototype, **not** a clinical diagnostic tool.
-
-[![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.40+-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
-[![CatBoost](https://img.shields.io/badge/CatBoost-1.2+-FFCC00)](https://catboost.ai/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.1+-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://neuro-screen.streamlit.app/)
-[![Status](https://img.shields.io/badge/Status-Research%20Prototype-blueviolet)](#-disclaimer)
-[![License](https://img.shields.io/badge/License-Academic%20Research-lightgrey)](#-license)
-
+  <p>
+    <a href="#-overview">Overview</a> ·
+    <a href="#-highlights">Highlights</a> ·
+    <a href="#-preview">Preview</a> ·
+    <a href="#-pipeline">Pipeline</a> ·
+    <a href="#-results">Results</a> ·
+    <a href="#-tech-stack">Tech Stack</a> ·
+    <a href="#-getting-started">Getting Started</a> ·
+    <a href="#-project-structure">Structure</a> ·
+    <a href="#-author">Author</a>
+  </p>
 </div>
 
----
+<img src="assets/divider.svg" alt="" width="100%">
 
-## 📌 At a Glance
+## ◈ Overview
 
-| Category  | Details |
-|---|---|
-| Project | Neuro-Screen |
-| Domain | AI / Machine Learning · Cognitive-impairment screening |
-| Framework | Streamlit (native multipage app) |
-| Models | CatBoost (gradient boosting) + ANN (PyTorch MLP), blended |
-| Dataset | 2,237 self-reported surveys, university students from 30+ universities, Bangladesh |
-| Features | 21 model input features (22 raw survey columns) |
-| Task | Binary risk classification — Healthy vs. Impaired |
-| Status | Research prototype · undergraduate thesis (AIUB, Group G52) |
+Neuro-Screen is a Streamlit app that takes twelve quick lifestyle answers (sleep habits, caffeine, screen use, stress, workload) and runs them through a stack of four models trained on a survey of 2,236 university students. It returns two estimates, a sleep-risk score and a cognitive-symptom score, together with the reasons behind them and a plain read on how far to trust the result.
 
-> **Live demo:** [neuro-screen.streamlit.app](https://neuro-screen.streamlit.app/). To run it yourself, see [Local Setup](#-local-setup).
+The reference analysis lives in a notebook, and `scripts/train_models.py` reproduces its model stack from the raw survey so every number in the app can be regenerated. No data is stored: answers are scored inside the browser session only.
 
----
+> [!WARNING]
+> **Research prototype, not a medical device.** Labels come from self-reported survey items, not a clinical test. With the symptom and sleep-rule questions removed from the predictors, the stack does not beat the majority-class baseline, and the app says so on its Reliability page.
 
-## 💡 Why Neuro-Screen?
+<img src="assets/divider.svg" alt="" width="100%">
 
-Sleep disruption and insomnia are common among university students, and their link to reduced cognitive performance — memory lapses, poor concentration, slower decision-making — is well documented but rarely screened for in an academic setting.
+## ◈ Highlights
 
-Neuro-Screen explores whether a short self-reported questionnaire about sleep and lifestyle habits can be used to flag patterns associated with cognitive-impairment risk, using a trained ML pipeline instead of a rule-of-thumb score — so at-risk students could be pointed toward academic and psychological support earlier.
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>Four-model stack</b><br>CatBoost, XGBoost, LightGBM and a 128-64-1 PyTorch ANN, combined by a logistic head learned on 3-fold out-of-fold scores.</td>
+    <td width="33%" valign="top"><b>Two screening tasks</b><br>Sleep risk on all 2,236 respondents and cognitive symptoms on the 1,692 who meet the sleep-risk rule.</td>
+    <td width="33%" valign="top"><b>No label leakage</b><br>The symptom and sleep-rule questions are excluded from the predictors by design, so the label cannot leak into the model.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Guided assessment</b><br>A five-step wizard with a live profile panel, then a staged analysis run and a results page.</td>
+    <td valign="top"><b>Honest reliability page</b><br>Five-fold cross-validation for every model against a majority-class baseline, as mean and standard deviation.</td>
+    <td valign="top"><b>Private by default</b><br>Nothing is written to a database or sent anywhere else. Answers live in the session only.</td>
+  </tr>
+</table>
 
-> **Screening ≠ diagnosis.** Neuro-Screen estimates risk from self-reported answers on an academic dataset. It has not been clinically validated and must never replace a professional medical assessment.
+<img src="assets/divider.svg" alt="" width="100%">
 
----
+## ◈ Preview
 
-## ⚙️ How It Works
+<div align="center">
+  <img src="docs/preview.png" alt="Neuro-Screen landing page" width="90%">
+</div>
+
+<br>
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/assess.png" alt="Assessment wizard with live profile panel" width="100%"><br><sub>Assessment wizard with live profile</sub></td>
+    <td align="center"><img src="docs/reliability.png" alt="Reliability page with cross-validation results" width="100%"><br><sub>Reliability page with cross-validation results</sub></td>
+  </tr>
+</table>
+
+<img src="assets/divider.svg" alt="" width="100%">
+
+## ◈ Pipeline
 
 ```mermaid
-flowchart TD
-    A["📝 Questionnaire<br/>21 questions — form or chat"] --> B["🧹 Preprocessing<br/>notebook-exact feature engineering"]
-    B --> C["CatBoost<br/>native categorical handling"]
-    B --> D["ANN<br/>128 → 64 → 1 MLP"]
-    C --> E["🔀 Hybrid Ensemble<br/>P = (P_CatBoost + P_ANN) / 2"]
-    D --> E
-    E --> F["📊 Risk Score & Prediction<br/>Healthy / Impaired + severity tier"]
-    F --> G["🔬 Explainability<br/>contributing factors + recommendations"]
+flowchart LR
+    A["Survey CSV<br/>2,236 respondents"] --> B["Scoring<br/>sleep-risk rule + symptom score"]
+    B --> C["12 predictors<br/>symptom items excluded"]
+    C --> D["CatBoost, XGBoost,<br/>LightGBM, ANN"]
+    D --> E["Logistic head<br/>3-fold out-of-fold scores"]
+    E --> F["Two estimates<br/>sleep risk, cognitive symptoms"]
+    F --> G["Streamlit app<br/>result + reliability"]
 ```
 
-Both the quick check-in form (**Assessment**) and the **Assistant** chat collect the same 21 answers and call the exact same inference function — there is no separate mock or randomized scoring path.
+**Sleep-risk rule.** A respondent meets it if they sleep under 6 hours a night or rate their sleep quality 3 out of 5 or worse.
 
----
+**Cognitive label.** A symptom score at or above the 72nd percentile of the training split, among respondents who meet the sleep-risk rule. The score comes from seven self-reported symptom questions.
 
-## 🧬 Model Architecture
+<img src="assets/divider.svg" alt="" width="100%">
 
-**CatBoost** — a gradient-boosted tree ensemble trained directly on the native categorical survey responses (no one-hot encoding), chosen for handling categorical, non-linear feature interactions well.
+## ◈ Results
 
-**ANN** — a 3-layer MLP (128 → 64 → 1, ReLU hidden / Sigmoid output, dropout 0.6/0.4) trained on a one-hot encoded, standard-scaled version of the same features, as a complementary feature extractor.
+All values are 5-fold cross-validation means, produced by `scripts/train_models.py` and saved in `models/eval_metrics.json`.
 
-**Hybrid Ensemble** — the two models' probabilities are blended by simple arithmetic mean and thresholded at 0.5:
+| Task | Majority accuracy | Stack accuracy | Stack ROC-AUC |
+|---|---:|---:|---:|
+| Cognitive symptoms (n = 1,692) | 0.621 | 0.621 | 0.48 |
+| Sleep risk (n = 2,236) | 0.757 | 0.757 | 0.49 |
 
-```
-P_hybrid = (P_CatBoost + P_ANN) / 2
-prediction = "Impaired" if P_hybrid >= 0.5 else "Healthy"
-```
+**Cognitive-symptom screen**, mean ± sample SD over 5 folds:
 
-The target label (`cognitive_impairment`) is derived from seven self-reported cognitive-symptom questions (mental stamina, spacing out, audio lag, forgetfulness, reminder reliance, brain fog, decision-making), summed into a cumulative score and binarized at its 72nd percentile.
+| Model | Accuracy | Balanced accuracy | ROC-AUC |
+|---|---:|---:|---:|
+| Majority baseline | 0.621 ± 0.030 | 0.500 ± 0.000 | 0.500 ± 0.000 |
+| CatBoost | 0.621 ± 0.030 | 0.500 ± 0.000 | 0.483 ± 0.016 |
+| XGBoost | 0.593 ± 0.031 | 0.491 ± 0.012 | 0.494 ± 0.033 |
+| LightGBM | 0.571 ± 0.021 | 0.493 ± 0.024 | 0.495 ± 0.052 |
+| ANN | 0.531 ± 0.037 | 0.496 ± 0.044 | 0.505 ± 0.045 |
+| Four-model stack | 0.621 ± 0.030 | 0.500 ± 0.000 | 0.480 ± 0.033 |
 
----
+> [!NOTE]
+> Every model lands at chance level. With the symptom questions removed from the inputs, these twelve lifestyle answers do not separate students with higher and lower symptom scores in this dataset, so the scores should be read as a conversation starter, not a conclusion. The sleep-risk table is on the app's **Reliability** page.
 
-## 🗂️ Dataset
+<img src="assets/divider.svg" alt="" width="100%">
 
-| Property | Value |
-|---|---:|
-| Responses | 2,237 |
-| Raw columns | 22 |
-| Model features | 21 |
-| Training rows | 1,790 |
-| Test rows | 447 |
-| Split | 80/20 stratified, seed 42 |
-| Population | University students, Bangladesh |
-| Self-reported insomniac | ~75.7% |
-| Labeled impaired (target) | ~37.1% |
+## ◈ Tech Stack
 
-Missing values are kept as a genuine `"Missing"` category rather than imputed, since CatBoost handles categorical missingness natively.
+| Layer | Technologies | Purpose |
+|---|---|---|
+| App | Streamlit, Plotly | Top-navigation interface, assessment wizard and charts |
+| Tree models | CatBoost, XGBoost, LightGBM | Three gradient-boosted base learners |
+| Neural network | PyTorch | 128-64-1 ANN base learner |
+| Stacking | scikit-learn | Logistic head, cross-validation and metrics |
+| Data | pandas, NumPy | Survey scoring and feature preparation |
 
----
+<img src="assets/divider.svg" alt="" width="100%">
 
-## 📈 Model Performance
+## ◈ Getting Started
 
-Reported numbers from the Neuro-Screen conference paper (ICCA 2026) and thesis report, evaluated on the held-out test split (n = 447):
-
-| Model | Accuracy | Precision | Recall | F1-Score | ROC-AUC |
-|---|---:|---:|---:|---:|---:|
-| CatBoost | 94.12% | 93.80% | 95.00% | 94.39% | 0.9780 |
-| ANN | 91.25% | 89.50% | 92.00% | 90.73% | 0.9450 |
-| **Hybrid (Neuro-Screen)** | **95.20%** | **94.40%** | **96.10%** | **95.24%** | **0.9820** |
-
-**Confusion matrix (Hybrid, n = 447):** TN 212 · FP 12 · FN 9 · TP 214
-
-> These are reported research/test-set results, not a clinical validation study. The app's **Explainability** page also reproduces metrics live from the currently trained artifacts and labels them separately as *Live (trained)*, so they're never confused with the officially published *Reported (paper)* numbers.
-
----
-
-## 🔬 Explainability
-
-After a prediction, the **Results** and **Explainability** pages show:
-
-- Risk score, severity tier, and Healthy/Impaired prediction
-- Per-model probability breakdown (CatBoost / ANN / Hybrid)
-- The top contributing factors behind that specific prediction
-- Practical, factor-driven recommendations
-- The paper-reported confusion matrix, ROC curve, and feature-importance chart for context
-
----
-
-## 💬 AI Assistant
-
-The **Assistant** page is a chat interface that collects the same 21 answers conversationally instead of via a form, then runs the identical inference pipeline used by the Assessment page.
-
-Replies are matched loosely against each question's allowed options (numbers, ranges, "less than"/"more than" phrasing, number words, common aliases, and free text for the university field) so users can answer naturally — e.g. "around 5 hours" or "i'm male" — instead of typing exact predefined values. Genuinely unclear answers get a short clarification prompt. It also includes a crisis-language safety redirect. It is a guided questionnaire assistant, not a general-purpose medical AI.
-
----
-
-## 🛠️ Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Language | Python 3.11 |
-| UI / App framework | Streamlit (native multipage routing) |
-| ML — gradient boosting | CatBoost |
-| ML — neural network | PyTorch |
-| Preprocessing / evaluation | scikit-learn |
-| Data handling | Pandas, NumPy |
-| Visualization | Plotly (risk meter, confusion matrix, ROC curve, feature importance) |
-
----
-
-## 📁 Project Structure
-
-```text
-neuro-screen-streamlit/
-├── app.py                       # page shell, theme, native multipage router
-├── config.py                    # paths, brand identity, risk thresholds, JSON helpers
-├── data/
-│   ├── Thesis Dataset.csv       # raw survey dataset
-│   ├── feature_schema.json      # UI → model-column mapping (21 features)
-│   └── reported_results.json    # official paper-reported numbers
-├── models/                      # trained artifacts (CatBoost, ANN, scaler, encoders, metrics)
-├── modules/
-│   ├── core/
-│   │   ├── preprocessing.py     # notebook-exact feature engineering
-│   │   ├── risk.py              # severity tiers, contributing factors, recommendations
-│   │   └── model_defs.py        # ANN architecture definition
-│   ├── predictor.py             # the single inference path (CatBoost + ANN hybrid)
-│   ├── chat/assistant.py        # conversational check-in (same inference pipeline)
-│   ├── charts/charts.py         # Plotly figures (confusion matrix, ROC, importances)
-│   └── ui/pages/                # Home, Assessment, Results, Explainability, Assistant
-├── scripts/
-│   ├── train_models.py          # reproduces the thesis notebook pipeline, exports artifacts
-│   └── verify_predictions.py    # checks dashboard vs. notebook prediction parity
-├── assets/                      # logo, stylesheet
-└── requirements.txt
-```
-
----
-
-## 🚀 Local Setup
+**Prerequisites:** Python 3. The survey CSV is included in `data/`.
 
 ```bash
 git clone https://github.com/Saji-d/neuro-screen.git
 cd neuro-screen
-
-python -m venv .venv
-```
-
-**Windows:**
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-**macOS / Linux:**
-```bash
-source .venv/bin/activate
-```
-
-**Install dependencies and run:**
-```bash
 pip install -r requirements.txt
+python scripts/train_models.py      # writes models/ (add --skip-cv for a fast fit)
 streamlit run app.py
 ```
 
-Trained model artifacts already ship in `models/`, so predictions work out of the box. To retrain from scratch:
+Package versions are pinned in `requirements.txt` because the scikit-learn pickles must load with the version that trained them.
 
-```bash
-python scripts/train_models.py
-python scripts/verify_predictions.py   # sanity-checks dashboard vs. notebook parity
+<img src="assets/divider.svg" alt="" width="100%">
+
+## ◈ Project Structure
+
+`notebooks/thesis-updated-code.ipynb` is the reference analysis. `scripts/train_models.py` reproduces its four-model stack.
+
+```text
+.
+├── app.py                    # Streamlit shell with top navigation
+├── config.py                 # paths and brand
+├── modules/
+│   ├── ml/                   # survey scoring and the stack (train and load)
+│   ├── predictor.py          # the single inference path
+│   └── ui/                   # theme, components and pages (home, assess, results, reliability)
+├── scripts/train_models.py   # training and cross-validation
+├── models/                   # trained artifacts and eval_metrics.json
+├── notebooks/                # reference analysis
+├── data/                     # survey CSV
+├── docs/                     # preview screenshots
+├── assets/                   # banner, divider and stylesheet
+└── README.md
 ```
 
----
+<img src="assets/divider.svg" alt="" width="100%">
 
-## 🎓 Research Context
+## ◈ Author
 
-**American International University-Bangladesh (AIUB)**
-Faculty of Science and Technology · Department of Computer Science
-**CSC 4298 — Thesis/Project** · Spring 2025–2026
+**Sajidur Rahman Sajid**: Full-Stack Developer and AI engineer from Dhaka.<br>
+BSc in CSE at American International University-Bangladesh (AIUB).
 
----
+The survey dataset and the reference analysis (`notebooks/thesis-updated-code.ipynb`) come from a group project at AIUB. This app and repository are my own work.
 
-## 👥 Team
+<p>
+  <a href="https://www.sajidur.me"><img src="https://img.shields.io/badge/Portfolio-0B0E1A?style=flat-square&logo=googlechrome&logoColor=9B8CFA" alt="Portfolio"></a>
+  <a href="https://www.linkedin.com/in/sajidur-rahman-sajid/"><img src="https://img.shields.io/badge/LinkedIn-0B0E1A?style=flat-square&logo=linkedin&logoColor=8B7CF6" alt="LinkedIn"></a>
+  <a href="https://github.com/Saji-d"><img src="https://img.shields.io/badge/GitHub-0B0E1A?style=flat-square&logo=github&logoColor=EEF0FA" alt="GitHub"></a>
+  <a href="mailto:sajid.stem@gmail.com"><img src="https://img.shields.io/badge/Email-0B0E1A?style=flat-square&logo=gmail&logoColor=9B8CFA" alt="Email"></a>
+</p>
 
-**Thesis Group G52**
-
-| Author | Student ID |
-|---|---|
-| **Sajidur Rahman Sajid** — Lead developer | 22-49076-3 |
-| Khadija Akter | 22-48295-3 |
-| Md Iqramul Kabir | 22-46165-1 |
-| Shahadat Hossain Gazi | 22-48095-2 |
-
----
-
-## ⚠️ Disclaimer
-
-> **Neuro-Screen is a research prototype for academic exploration and screening support. It is not a clinical diagnostic tool and should not replace professional medical evaluation.**
-
----
-
-## 📄 License
-
-No open-source license has been published for this repository yet. All rights reserved by the authors unless stated otherwise.
+<sub>A research prototype, shared as it was built. Not for clinical use.</sub>

@@ -1,14 +1,4 @@
-"""
-modules/ui/pages/assess.py
-==========================
-Quick check-in — the 21-question screening form.
-
-All 21 controls map 1:1 onto the model's feature columns (via the schema in
-config.load_feature_schema). On submit the answers are assembled into a raw
-inputs dict and sent to the ONE inference path, modules.predictor.predict.
-If the trained artifacts are missing, the run button is disabled — the app
-never fabricates a score.
-"""
+"""Assessment wizard: four steps and a review, with a fixed action bar and a live side panel."""
 
 from __future__ import annotations
 
@@ -16,225 +6,137 @@ import time
 
 import streamlit as st
 
-import config
 from modules import predictor
-from modules.ui import components, navigation
-from modules.ui.theme import esc, glass_card
+from modules.ui import nav, theme
+from modules.ui.questions import DEFAULTS, Q, STEPS, answers_to_columns
+from modules.ui.theme import esc, md
 
-# Widget-state keys live in st.session_state so results/explainability can
-# read back the exact answers that produced a prediction.
-WIDGET_KEY = "feat_{key}"
+STEP = "assess_step"
+RESULT = "prediction"
+ANSWERS = "answers"
 
-# Guards the run button against double-submission and drives the staged
-# loading UI. The stages are truthful labels for the real inference
-# pipeline (see modules.predictor.predict) — not a fake training progress %.
-RUNNING_KEY = "assess_running"
-_STAGES = [
-    ("Preparing responses", 10),
-    ("Validating inputs", 22),
-    ("Running CatBoost", 48),
-    ("Running ANN", 68),
-    ("Combining predictions", 84),
-    ("Generating explanation", 96),
-]
-_STAGE_PAUSE = 0.14  # small, deliberate pacing so each stage is perceptible
+STAGES = ["Encoding your answers", "Scoring: CatBoost, XGBoost, LightGBM",
+          "Running the neural network", "Blending with the logistic head", "Explaining with SHAP"]
 
 
-def _default_index(feat: dict) -> int:
-    opts = feat.get("options", [])
-    try:
-        return opts.index(feat.get("default", opts[0]))
-    except (ValueError, IndexError):
-        return 0
+def _init() -> None:
+    st.session_state.setdefault(STEP, 0)
+    for k, v in DEFAULTS.items():
+        st.session_state.setdefault(f"q_{k}", v)
+    # Re-assigning keeps widget values alive when their step is not on screen.
+    for k in DEFAULTS:
+        st.session_state[f"q_{k}"] = st.session_state[f"q_{k}"]
 
 
-def _render_feature(feat: dict, cols: tuple) -> None:
-    """One question: descriptive card (left) + input widget (right)."""
-    left, right = cols
-    with left:
-        reco = feat.get("recommended", "")
-        reco_html = (
-            f'<div class="ns-feature-reco">💡 {esc(reco)}</div>'
-            if reco and reco.lower() not in ("n/a", "none", "")
-            else ""
-        )
-        st.markdown(
-            f"""
-            <div class="ns-feature ns-animate">
-              <div class="ns-feature-icon">{esc(feat.get("icon", "📌"))}</div>
-              <div class="ns-feature-body">
-                <div class="ns-feature-label">{esc(feat["label"])}
-                  <span style="color:#64748b;font-weight:400;font-size:0.72rem;">
-                    {esc(feat.get("category", ""))}</span>
-                </div>
-                <div class="ns-feature-desc">{esc(feat.get("description", ""))}</div>
-                {reco_html}
-              </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    with right:
-        key = WIDGET_KEY.format(key=feat["key"])
-        if feat.get("input_type") == "number":
-            st.number_input(
-                "Value",
-                min_value=int(feat.get("min", 17)),
-                max_value=int(feat.get("max", 45)),
-                value=int(feat.get("default", 22)),
-                step=int(feat.get("step", 1)),
-                key=key,
-                label_visibility="collapsed",
-                help=feat.get("description"),
-            )
-        else:
-            st.selectbox(
-                "Option",
-                options=list(feat.get("options", [])),
-                index=_default_index(feat),
-                key=key,
-                label_visibility="collapsed",
-                help=feat.get("description"),
-            )
+def _show(key: str) -> str:
+    v = st.session_state[f"q_{key}"]
+    return str(Q[key].get("fmt", {}).get(v, v))
 
 
-def _collect_answers(features: list[dict]) -> tuple[dict, dict]:
-    """Assemble raw model inputs + a display-friendly copy of the answers."""
-    raw_inputs: dict = {}
-    answers: dict = {}
-    for feat in features:
-        val = st.session_state.get(WIDGET_KEY.format(key=feat["key"]), feat.get("default"))
-        raw_inputs[feat["model_column"]] = str(val)
-        answers[feat["key"]] = {"label": feat["label"], "value": val, "icon": feat.get("icon", "")}
-    return raw_inputs, answers
+def _question(key: str) -> None:
+    q = Q[key]
+    wid = f"q_{key}"
+    md(f'<div class="q-label">{esc(q["label"])}</div>'
+       + (f'<div class="q-help">{esc(q["help"])}</div>' if q["help"] else ""))
+    kind = q["kind"]
+    if kind == "slider":
+        st.slider(q["label"], q["lo"], q["hi"], key=wid, label_visibility="collapsed")
+    elif kind == "slider_opt":
+        st.select_slider(q["label"], options=q["options"], key=wid, label_visibility="collapsed")
+    elif kind == "radio":
+        st.radio(q["label"], q["options"], key=wid, horizontal=True, label_visibility="collapsed",
+                 format_func=lambda o, f=q.get("fmt", {}): f.get(o, o))
+    else:
+        opts = sorted(predictor.task_meta("cognitive").get("options", {}).get(q["col"], [q["default"]]))
+        st.selectbox(q["label"], opts, key=wid, label_visibility="collapsed")
 
 
-def _progress(features: list[dict]) -> float:
-    """Fraction of questions whose answer differs from the default."""
-    answered = 0
-    for feat in features:
-        default = feat.get("default", feat.get("options", [None])[0])
-        current = st.session_state.get(WIDGET_KEY.format(key=feat["key"]), default)
-        if current != default:
-            answered += 1
-    return answered / max(1, len(features))
+def _progress(step: int) -> None:
+    bars = "".join(
+        f'<div class="s {"done" if i < step else "now" if i == step else ""}"></div>'
+        for i in range(len(STEPS) + 1))
+    md(f'<div class="steps">{bars}</div>')
+
+
+def _profile_panel(step: int) -> str:
+    current = set(STEPS[step][2]) if step < len(STEPS) else set()
+    chips = "".join(
+        f'<span class="chip{" now" if k in current else ""}">{esc(Q[k]["label"])}: <b>{esc(_show(k))}</b></span>'
+        for k in Q)
+    return ('<div class="card flat"><div class="panel-title">Your profile, live</div>'
+            f'<div class="chips">{chips}</div>'
+            '<p style="margin-top:1rem;font-size:.82rem">Highlighted chips are the ones on this step. '
+            "Nothing leaves this session.</p></div>")
+
+
+def _run_panel(done: int) -> str:
+    items = "".join(
+        f'<li class="{"done" if i < done else "cur" if i == done else ""}"><i>{"✓" if i < done else ""}</i>{esc(s)}</li>'
+        for i, s in enumerate(STAGES))
+    return (f'<div class="card flat run over"><div><div class="ring"></div>'
+            f'<div class="panel-title">Analysing your answers</div><ul class="stg">{items}</ul></div></div>')
+
+
+def _run(slot) -> None:
+    answers = answers_to_columns({k: st.session_state[f"q_{k}"] for k in Q})
+    result = None
+    for i in range(len(STAGES)):
+        slot.markdown(_run_panel(i), unsafe_allow_html=True)
+        if i == 1:
+            result = predictor.predict(answers)
+        time.sleep(0.4)
+    slot.markdown(_run_panel(len(STAGES)), unsafe_allow_html=True)
+    time.sleep(0.25)
+    st.session_state[RESULT] = result
+    st.session_state[ANSWERS] = {k: st.session_state[f"q_{k}"] for k in Q}
+    nav.goto("results")
 
 
 def render() -> None:
-    features = config.load_feature_schema()
-    if not features:
-        st.info("Feature schema not found. Check `data/feature_schema.json`.")
+    if not predictor.models_ready():
+        md(theme.callout("<b>Models not found.</b> Run <code>python scripts/train_models.py</code> first.",
+                         "rose", "🛠️"))
         return
+    _init()
+    step = st.session_state[STEP]
+    last = len(STEPS)
+    title = STEPS[step][0] if step < last else "Review and run"
 
-    components.render_model_banner()
-
-    components.section_title("Quick check-in", "Tell us about your sleep and day")
-    st.markdown(
-        f"<p style='color:#94a3b8;max-width:760px;'>Answer the {len(features)} "
-        f"questions below as honestly as you can — there are no wrong answers. "
-        f"Neuro-Screen analyzes your responses and estimates your risk of "
-        f"cognitive impairment linked to insomnia.</p>",
-        unsafe_allow_html=True,
-    )
-
-    # ---- progress ----
-    pct = _progress(features)
-    st.progress(pct)
-    st.caption(f"{int(pct * len(features))} of {len(features)} questions reviewed")
-
-    st.markdown("")
-
-    # ---- grouped questions ----
-    categories: list[tuple[str, list[dict]]] = []
-    for feat in features:
-        cat = feat.get("category", "General")
-        if categories and categories[-1][0] == cat:
-            categories[-1][1].append(feat)
+    main, side = st.columns([1.6, 1], gap="large")
+    with side:
+        with st.container(key="side"):
+            slot = st.empty()
+            slot.markdown(_profile_panel(step), unsafe_allow_html=True)
+    with main:
+        md(theme.kicker("Assessment") + f'<div class="step-title">{esc(title)}</div>')
+        _progress(step)
+        if step < last:
+            md(f'<p class="lead" style="font-size:.98rem">{esc(STEPS[step][1])}</p>')
+            for key in STEPS[step][2]:
+                _question(key)
         else:
-            categories.append((cat, [feat]))
+            rows = "".join(f"<tr><td>{esc(Q[k]['label'])}</td><td><b>{esc(_show(k))}</b></td></tr>" for k in Q)
+            md('<div class="card flat"><div class="scroll-x"><table class="tbl"><tr><th>Question</th>'
+               f"<th>Your answer</th></tr>{rows}</table></div></div>")
+            st.write("")
+            md(theme.disclaimer())
+        st.write("")
+        st.write("")
+        st.write("")
 
-    for cat, feats in categories:
-        st.markdown(
-            f'<div class="ns-section-head ns-animate" style="margin-top:1.2rem;">'
-            f'<span class="ns-kicker">{esc(cat)}</span></div>',
-            unsafe_allow_html=True,
-        )
-        for feat in feats:
-            cols = st.columns([2.1, 1.1])
-            _render_feature(feat, cols)
-
-    st.markdown("")
-
-    # ---- submit ----
-    if not predictor.models_available():
-        st.markdown(
-            glass_card(
-                "🔒 Predictions are unavailable until the trained model artifacts "
-                "exist. Follow the instructions in the banner above, then refresh. "
-                "Your answers are safe — nothing is sent anywhere.",
-                padding="1rem 1.3rem",
-            ),
-            unsafe_allow_html=True,
-        )
-        return
-
-    if RUNNING_KEY not in st.session_state:
-        st.session_state[RUNNING_KEY] = False
-
-    run_area = st.empty()
-    with run_area.container():
-        col_btn, col_hint = st.columns([1, 2])
-        with col_btn:
-            clicked = st.button(
-                "Run neuro-screen →", type="primary", width="stretch",
-                disabled=st.session_state[RUNNING_KEY], key="run_neuro_screen",
-            )
-        with col_hint:
-            st.markdown(
-                "<p style='color:#64748b;font-size:0.8rem;'>Your responses are processed "
-                "locally by the trained ensemble and are never stored or uploaded.</p>",
-                unsafe_allow_html=True,
-            )
-
-    if clicked and not st.session_state[RUNNING_KEY]:
-        st.session_state[RUNNING_KEY] = True
-        raw_inputs, answers = _collect_answers(features)
-
-        with run_area.container():
-            st.button("Running…", type="primary", width="stretch", disabled=True,
-                      key="run_neuro_screen_busy")
-            status = st.empty()
-            bar = st.progress(0)
-            result = None
-            try:
-                for label, pct in _STAGES:
-                    status.markdown(
-                        f"<p style='color:#94a3b8;font-size:0.85rem;margin:0.4rem 0 0;'>"
-                        f"🧠 Running Neuro-Screen assessment… <b style='color:#e6edf7;'>"
-                        f"{esc(label)}</b></p>",
-                        unsafe_allow_html=True,
-                    )
-                    bar.progress(pct)
-                    time.sleep(_STAGE_PAUSE)
-                    if label == "Combining predictions":
-                        # The real hybrid inference call — CatBoost + ANN +
-                        # per-instance SHAP — happens right here.
-                        result = predictor.predict(raw_inputs)
-                status.markdown(
-                    "<p style='color:#5eead4;font-size:0.85rem;margin:0.4rem 0 0;'>"
-                    "✅ Assessment complete</p>",
-                    unsafe_allow_html=True,
-                )
-                bar.progress(100)
-                time.sleep(0.2)
-            except predictor.ModelNotReadyError:
-                st.session_state[RUNNING_KEY] = False
-                st.error("Model artifacts are missing — see the banner above.")
-                st.stop()
-
-        st.session_state["last_result"] = result
-        st.session_state["last_answers"] = answers
-        st.session_state[RUNNING_KEY] = False
-        navigation.goto("results")
-
-    components.render_disclaimer()
+    # Fixed bottom bar: Back / Continue never move, whatever the step's height.
+    with st.container(key="actionbar"):
+        back, mid, fwd = st.columns([1, 2.4, 1.2])
+        with back:
+            if step > 0 and st.button("← Back", use_container_width=True, key="btn_back"):
+                st.session_state[STEP] = step - 1
+                st.rerun()
+        with mid:
+            md(f'<div class="meta">Step <b>{min(step + 1, last + 1)}</b> of {last + 1} · {esc(title)}</div>')
+        with fwd:
+            if step < last:
+                if st.button("Continue →", type="primary", use_container_width=True, key="btn_next"):
+                    st.session_state[STEP] = step + 1
+                    st.rerun()
+            elif st.button("Run analysis ✦", type="primary", use_container_width=True, key="btn_run"):
+                _run(slot)
